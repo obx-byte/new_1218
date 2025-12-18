@@ -8,7 +8,7 @@ from openpyxl import Workbook, load_workbook
 from openpyxl.drawing.image import Image as XLImage
 
 
-EMPLOYEE_ID = "100013651"
+EMPLOYEE_ID = "1000136515"
 USERNAME = "admin"
 PASSWORD = quote("Lgb@12345")
 IP = "192.168.54.177"
@@ -182,7 +182,7 @@ def start_qr_scan():
                 qr_window.destroy()
                 open_camera_preview(qr_code)
             else:
-                messagebox.showerror("Invalid ", f"Employee Code  '{qr_code}'")
+                messagebox.showerror("Invalid ", f"Invalid Employee Code  '{qr_code}'")
                 qr_code = ""  # reset for next scan
         else:
             qr_code += event.char
@@ -191,7 +191,7 @@ def start_qr_scan():
     qr_window.title("QR Scan")
     qr_window.geometry("400x200")
 
-    tk.Label(qr_window, text="Please scan your QR code", font=("Arial", 16)).pack(pady=20)
+    tk.Label(qr_window, text="Please scan your Employee code", font=("Arial", 16)).pack(pady=20)
 
     qr_window.bind("<Key>", key_press)
     qr_window.mainloop()
