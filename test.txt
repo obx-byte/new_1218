@@ -1,0 +1,182 @@
+
+
+
+import cv2 
+import tkinter as tk
+from tkinter import Label, Button
+from PIL import Image, ImageTk
+import os, time
+
+
+os.makedirs("accepted", exist_ok=True)
+os.makedirs("rejected", exist_ok=True)
+
+# read from camera 
+cap = cv2.VideoCapture(r"rtsp://admin:Lgb@12345@192.168.54.177:554/")
+
+# Main window
+root = tk.Tk()
+root.title("Live Camera Capture & Process")
+root.geometry("800x600")
+
+video_label = Label(root)
+video_label.pack()
+
+status_label = Label(root, text="Status: Live", font=("Arial", 12))
+status_label.pack(pady=5)
+
+current_frame = None
+
+# ---- Live camera update ----
+def update_frame():
+    global current_frame
+    ret, frame = cap.read()
+    if ret:
+        current_frame = frame.copy()
+
+        rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+        img = Image.fromarray(rgb)
+        imgtk = ImageTk.PhotoImage(img)
+
+        video_label.imgtk = imgtk
+        video_label.configure(image=imgtk)
+
+    video_label.after(10, update_frame)
+
+# ---- Image Processing Logic ----
+def process_image(image):
+    """
+    PUT YOUR LOGIC HERE
+    Example: blur detection / OCR / DL model
+    Return True = Accept, False = Reject
+    """
+
+    gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+    blur_value = cv2.Laplacian(gray, cv2.CV_64F).var()
+
+    print("Blur Score:", blur_value)
+
+    return blur_value > 100   # Threshold (change based on camera)
+
+# ---- Capture & Process ----
+def capture_and_process():
+    global current_frame
+
+    if current_frame is None:
+        return
+
+    result = process_image(current_frame)
+
+    folder = "accepted" if result else "rejected"
+    status = "ACCEPTED " if result else "REJECTED "
+
+    filename = f"{folder}/img_{int(time.time())}.jpg"
+    cv2.imwrite(filename, current_frame)
+
+    status_label.config(text=f"Status: {status}")
+
+# Buttons
+btn_frame = tk.Frame(root)
+btn_frame.pack(pady=20)
+
+capture_btn = Button(
+    btn_frame,
+    text="CAPTURE & PROCESS",
+    font=("Arial", 14),
+    width=20,
+    command=capture_and_process
+)
+capture_btn.pack()
+
+# Close safely
+def on_close():
+    cap.release()
+    root.destroy()
+
+root.protocol("WM_DELETE_WINDOW", on_close)
+
+update_frame()
+root.mainloop()
+
+
+
+
+
+
+from tkinter import *
+
+
+root = Tk()  
+root.title("Root Window")  
+root.geometry("450x300")  
+
+
+label1 = Label(root, text = "This is the root window")
+  
+
+def open_Toplevel2():  
+    
+    
+    top2 = Toplevel() 
+    
+
+    top2.title("Toplevel2")
+    
+
+    top2.geometry("200x100")
+    
+    
+    label = Label(top2,
+                  text = "This is a Toplevel2 window")
+    
+
+    button = Button(top2, text = "Exit", 
+                    command = top2.destroy)
+    
+    label.pack()
+    button.pack()
+    
+   
+    top2.mainloop()
+     
+
+def open_Toplevel1():  
+    
+   
+    top1 = Toplevel(root)
+    
+   
+    top1.title("Toplevel1")
+    
+   
+    top1.geometry("200x200")
+    
+    
+    label = Label(top1,
+                  text = "This is a Toplevel1 window")
+    
+   
+    button1 = Button(top1, text = "Exit",
+                     command = top1.destroy)
+    
+   
+    button2 = Button(top1, text = "open toplevel2",
+                     command = open_Toplevel2)
+    
+    label.pack()
+    button2.pack()
+    button1.pack()
+    
+   
+    top1.mainloop()
+
+
+button = Button(root, text = "open toplevel1",
+                command = open_Toplevel1)
+label1.pack()
+
+
+button.place(x = 155, y = 50)
+  
+
+root.mainloop()
