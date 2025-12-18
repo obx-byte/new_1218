@@ -1,15 +1,7 @@
 import cv2
 import tkinter as tk
-from tkinter import (
-                        Label,
-                        Button, 
-                        messagebox, 
-                        Toplevel
-                        )
-from PIL import (
-                    Image,
-                    ImageTk
-                )
+from tkinter import Label, Button, messagebox, Toplevel
+from PIL import Image, ImageTk
 import os, time
 from urllib.parse import quote
 from openpyxl import Workbook, load_workbook
@@ -17,15 +9,13 @@ from openpyxl.drawing.image import Image as XLImage
 
 
 EMPLOYEE_ID = "100013651"
-QR_IMAGE_PATH = r"C:\Users\v.hariharasudhan\Downloads\qr.png"
-
 USERNAME = "admin"
 PASSWORD = quote("Lgb@12345")
 IP = "192.168.54.177"
 RTSP_URL = f"rtsp://{USERNAME}:{PASSWORD}@{IP}:554/Streaming/Channels/101"
 
 EXCEL_FILE = "inspection_log.xlsx"
-popup_open = False   
+popup_open = False
 
 os.makedirs("accepted", exist_ok=True)
 os.makedirs("rejected", exist_ok=True)
@@ -35,12 +25,11 @@ os.makedirs("total_picture", exist_ok=True)
 if not os.path.exists(EXCEL_FILE):
     wb = Workbook()
     ws = wb.active
-    ws.append(["Employee ID","Image", "Status", "Time"])
+    ws.append(["Employee ID","Image", "Status", "Time", "QR Code"])
     ws.column_dimensions["C"].width = 28
     wb.save(EXCEL_FILE)
 
-
-def log_to_excel_with_image(emp_id, status, image_path):
+def log_to_excel_with_image(emp_id, status, image_path, qr_code):
     wb = load_workbook(EXCEL_FILE)
     ws = wb.active
 
@@ -50,6 +39,7 @@ def log_to_excel_with_image(emp_id, status, image_path):
     ws.cell(row=row, column=1, value=emp_id)
     ws.cell(row=row, column=4, value=status)
     ws.cell(row=row, column=5, value=time.strftime("%Y-%m-%d %H:%M:%S"))
+    ws.cell(row=row, column=6, value=qr_code)
 
     img = XLImage(image_path)
     img.width = 160
@@ -58,8 +48,16 @@ def log_to_excel_with_image(emp_id, status, image_path):
 
     wb.save(EXCEL_FILE)
 
+def is_valid_qr(qr_code):
+   
+    return qr_code==EMPLOYEE_ID
+  
 
-def open_camera_preview():
+
+  
+
+
+def open_camera_preview(qr_code):
     global cap, root, video_label, status_label, current_frame
 
     cap = cv2.VideoCapture(RTSP_URL, cv2.CAP_FFMPEG)
@@ -97,25 +95,24 @@ def open_camera_preview():
 
         root.after(10, update_frame)
 
-
+   
     def decision_popup():
         global popup_open
         if current_frame is None or popup_open:
             return
 
-        popup_open = True  
+        popup_open = True
 
         popup = Toplevel(root)
         popup.title("Inspection Result")
         popup.geometry("420x170")
         popup.grab_set()
 
-        Label(popup, text="Select Inspection Result",
-              font=("Arial", 14)).pack(pady=10)
+        Label(popup, text="Select Inspection Result", font=("Arial", 14)).pack(pady=10)
 
         def close_popup():
             global popup_open
-            popup_open = False  
+            popup_open = False
             popup.destroy()
 
         def save_result(status):
@@ -128,7 +125,7 @@ def open_camera_preview():
             cv2.imwrite(img_path, current_frame)
             cv2.imwrite(total_path, current_frame)
 
-            log_to_excel_with_image(EMPLOYEE_ID, status, img_path)
+            log_to_excel_with_image(EMPLOYEE_ID, status, img_path, qr_code)
             status_label.config(text=f"Status: {status}")
 
             close_popup()
@@ -151,13 +148,13 @@ def open_camera_preview():
         Button(popup, text="Cancel", width=12,
                command=close_popup).pack(pady=5)
 
-    Button(root, text="CAPTURE",
-           font=("Arial", 16), width=20,
+   
+    Button(root, text="CAPTURE", font=("Arial", 16), width=20,
            bg="blue", fg="white",
            command=decision_popup
            ).pack(pady=10)
 
-
+    
     def on_close():
         if popup_open:
             messagebox.showwarning(
@@ -176,30 +173,29 @@ def open_camera_preview():
 
 
 def start_qr_scan():
+    qr_code = ""
+
+    def key_press(event):
+        nonlocal qr_code
+        if event.keysym == "Return":
+            if is_valid_qr(qr_code):
+                qr_window.destroy()
+                open_camera_preview(qr_code)
+            else:
+                messagebox.showerror("Invalid ", f"Employee Code  '{qr_code}'")
+                qr_code = ""  # reset for next scan
+        else:
+            qr_code += event.char
+
     qr_window = tk.Tk()
     qr_window.title("QR Scan")
+    qr_window.geometry("400x200")
+
     tk.Label(qr_window, text="Please scan your QR code", font=("Arial", 16)).pack(pady=20)
 
-    def check_qr_and_proceed():
-        img = cv2.imread(QR_IMAGE_PATH)
-        detector = cv2.QRCodeDetector()
-        data, _, _ = detector.detectAndDecode(img)
-
-        if not data:
-            messagebox.showerror("Access Denied", "QR Code not detected")
-            qr_window.destroy()
-            return
-
-        if data != EMPLOYEE_ID:
-            messagebox.showerror("Access Denied", "Invalid QR Code")
-            qr_window.destroy()
-            return
-
-        # QR valid → wait 5 seconds then open camera
-        qr_window.after(5000, lambda: [qr_window.destroy(), open_camera_preview()])
-
-    qr_window.after(100, check_qr_and_proceed) 
+    qr_window.bind("<Key>", key_press)
     qr_window.mainloop()
 
 
-start_qr_scan()
+if __name__ == "__main__":
+    start_qr_scan()
