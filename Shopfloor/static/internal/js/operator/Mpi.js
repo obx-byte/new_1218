@@ -118,3 +118,71 @@ window.onload = () => {
         setTimeout(() => simulateScan(TEST_EMPLOYEE_CODE), 1500);
     }
 };
+
+
+
+
+
+
+// var scannedCode = "";
+// const employeeData = { code: "" };
+// var step = 0;
+
+// function processScannedCode() {
+//     if (!scannedCode) return;
+
+//     const qrResult = document.getElementById("qr-reader-results");
+
+//     if (step === 0) {
+//         employeeData.code = scannedCode;
+
+//         $.ajax({
+//             url: scanQrConfig.verifyUrl,
+//             type: "POST",
+//             data: { employee_code: scannedCode },
+//             headers: { "X-CSRFToken": scanQrConfig.csrfToken },
+//             success: function (response) {
+//                 if (response.valid) {
+//                     qrResult.innerHTML =
+//                         `<span>Employee verified. Scan Part QR.</span>`;
+//                     step = 1;
+//                 } else {
+//                     qrResult.innerHTML =
+//                         `<span style="color:red;">Invalid Employee</span>`;
+//                     setTimeout(() => location.reload(), 2000);
+//                 }
+//             }
+//         });
+
+//     } else if (step === 1) {
+//         var $form = $("<form>", {
+//             method: "POST",
+//             action: scanQrConfig.processQrUrl
+//         }).hide();
+
+//         $form.append(`<input name="part_number_id" value="${scannedCode}">`);
+//         $form.append(`<input name="employee_code" value="${employeeData.code}">`);
+//         $form.append(`<input name="user_ip" value="${scanQrConfig.userIp}">`);
+//         $form.append(`<input type="hidden" name="csrfmiddlewaretoken" value="${scanQrConfig.csrfToken}">`);
+
+//         $("body").append($form);
+//         $form.submit();
+//     }
+
+//     scannedCode = "";
+// }
+
+// window.onload = () => {
+//     const qrInput = document.getElementById("qr-input");
+
+//     qrInput.addEventListener("keydown", function (e) {
+//         if (e.key === "Enter") {
+//             e.preventDefault();
+//             scannedCode = e.target.value.trim();
+//             e.target.value = "";
+//             processScannedCode();
+//         }
+//     });
+
+//     qrInput.focus();
+// };

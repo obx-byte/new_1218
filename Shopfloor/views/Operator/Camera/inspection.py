@@ -1,22 +1,28 @@
 import base64
-import datetime
 import json
 from django.core.files import File
+from openpyxl import Workbook
+from datetime import datetime
 import os
 import numpy as np
 import shutil
 import cv2
 from django.http import HttpResponse
-from datetime import date,timedelta
+from datetime import date
 from django.http import JsonResponse, StreamingHttpResponse
-from django.shortcuts import render
+from django.shortcuts import render,redirect
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
-
+from django.utils.dateparse import parse_date
 from Shopfloor.models.CameraModels import MpiInspection
 from Shopfloor.models.OperationModels import Parameters, ProcessFlow
 from Shopfloor.models.ProjectModels import PartNo
 from .camera import LAST_SOCKET_DATA, cap, get_frame, paused
+import tempfile
+from openpyxl.drawing.image import Image as XLImage
+from PIL import Image
+from io import BytesIO
+import base64
 
 """    File Structures """
 
@@ -34,8 +40,55 @@ FINAL_DIR = os.path.join(
     RENAMED_DIR, year_folder,month_folder, day_folder
 )
 
+"""   >>> Helper Method  _add_binary_image()  , _base64_to_webp()"""
+
+""" Helper method Conversion of 0's 1's to base64"""
+
+def _add_binary_image(ws, row, col_letter, binary_data, temp_files):
+    """
+    Insert binary image into Excel cell
+    """
+    tmp = tempfile.NamedTemporaryFile(delete=False, suffix=".jpg")
+    tmp.write(binary_data)
+    tmp.close()
+
+    img = XLImage(tmp.name)
+    img.width = 140
+    img.height = 90
+
+    ws.add_image(img, f"{col_letter}{row}")
+    temp_files.append(tmp.name)
 
 
+""" Webp Quality For Db Store Only """
+
+
+def _any_image_to_webp(image_input, quality=70, is_base64=False):
+    """
+    image_input:
+      - base64 string OR
+      - raw image bytes
+    """
+    if is_base64:
+        image_bytes = base64.b64decode(image_input)
+    else:
+        image_bytes = image_input
+
+    img = Image.open(BytesIO(image_bytes)).convert("RGB")
+
+    buffer = BytesIO()
+    img.save(
+        buffer,
+        format="WEBP",
+        quality=quality,
+        method=6
+    )
+
+    return buffer.getvalue()
+
+
+
+"""   Operator Screen """
 def cameraInspectionView(request):
     return render(request, "Operator/Camera/operator.html", {})
 
@@ -92,12 +145,12 @@ def ProcessCheck(request):
         process_flow = ProcessFlow.objects.get(id=process_qr_value)
 
 
-        # 🔹 Part Number
+        #  Part Number
         part_number =PartNo.objects.get(id=part_number)
 
 
 
-        # 🔹 Parameters
+        #  Parameters
         params = (
             Parameters.objects.filter(processflow=process_flow)
             .order_by("created_at")
@@ -145,13 +198,17 @@ def ProcessCheck(request):
         )
 
     except Exception as e:
-        # 🔴 Catch-all safety
+        #  Catch-all safety
         return JsonResponse({"success": False, "message": str(e)}, status=500)
 
 
 """ Live Camera Feed View """
 
 
+
+
+
+""" Get Frame From The Live Camera """
 def mjpeg_generator():
     print("Starting MJPEG Generator")
     while True:
@@ -178,47 +235,89 @@ def camera_live(request):
     )
 
 
-def camera_report_view(request):
-    
-    reports = MpiInspection.objects.all()
-    
-    report_list = []
-    for r in reports:
-    
-       
-        image_base64 = base64.b64encode(r.image).decode("utf-8")
-        front = None
-        back = None
-        if r.Mpi_Front is not None:
-            front = base64.b64encode(r.Mpi_Front).decode("utf-8")
 
-        if r.Mpi_Back is not None:
-            back = base64.b64encode(r.Mpi_Back).decode("utf-8")
 
-            
-     
+""" Camera Report For MPI Inspection """
+def camera_report_view(request, part_id):
 
-        report_list.append(
+    parts_no = PartNo.objects.get(id=part_id)
+
+    # 🔹 GET → load page
+    if request.method == "GET":
+        return render(
+            request,
+            "Report/FI/cam-report-filter.html",
             {
-                
-                "employee_code":r.employee_code,
-                "part_number": r.part_number.part_number if r.part_number and r.part_number.part_number else "None"
-, 
+                "part": parts_no,
+                "name": "PartWise - OperationDetail",
+            },
+        )
+
+    # 🔹 POST → filter + return JSON
+    if request.method == "POST":
+
+        start_date = request.POST.get("start_date")
+        end_date = request.POST.get("end_date")
+        month_no = request.POST.get("Month")  
+
+        # 🔹 Base queryset
+        reports = MpiInspection.objects.filter(
+            part_number_id=part_id
+        )
+
+        # 🔹 Date filters (optional)
+        if start_date:
+            reports = reports.filter(
+                date_created__date__gte=parse_date(start_date)
+            )
+
+        if end_date:
+            reports = reports.filter(
+                date_created__date__lte=parse_date(end_date)
+            )
+
+   
+        if month_no:
+            reports = reports.filter(
+                part_code=month_no
+            )
+
+        reports = reports.order_by("id")
+
+        report_list = []
+
+        for r in reports:
+            report_list.append({
+                "employee_code": r.employee_code,
+                "part_number": r.part_number.part_number if r.part_number else "No Part Number",
                 "charge": r.charge_code,
                 "month": r.part_code,
                 "vendor": r.vendor_code,
                 "batch": r.batch_code,
-                "image_b64": image_base64,
-                "front_mpi":front,
-                "back_mpi":back,
-                "date": r.date_created,
-                "time": r.time,
+                "image_b64": base64.b64encode(r.image).decode("utf-8") if r.image else None,
+                "front_mpi": base64.b64encode(r.Mpi_Front).decode("utf-8") if r.Mpi_Front else None,
+                "back_mpi": base64.b64encode(r.Mpi_Back).decode("utf-8") if r.Mpi_Back else None,
+                "date": r.date_created if r.date_created else "",
+                "time": r.time.strftime("%H:%M:%S") if r.time else "",
                 "status": r.status,
-            }
+            })
+
+      
+        unique_months = sorted(
+            {item["month"][0] for item in report_list if item["month"]}
         )
 
-    return render(request, "Report\FI\cam-report.html", {"reports": report_list})
+        return JsonResponse({
+            "success": True,
+            "data": report_list,
+            "months": unique_months,
+            "TotalPieces": len(report_list),
+        })
 
+    return JsonResponse({
+        "success": False,
+        "message": "Invalid request"
+    })
 
 """ Capture Image View """
 
@@ -246,6 +345,10 @@ def capture_image(request):
         return JsonResponse({"error": str(e)}, status=500)
 
 
+
+
+
+""" Its Load Data From The Socket Camera """
 @csrf_exempt
 def camera_data(request):
   
@@ -316,7 +419,19 @@ def check_mpi_images(batchno, partno):
 
 
 
+""" camera Parts List"""
 
+
+
+def camera_part_list(request):
+    slug = request.session.get("selected_project_id")
+    if not slug:
+        return redirect("ProjectList")
+    parts = PartNo.objects.filter(qmsproject__slug=slug)
+    
+    return render(request,"Report\FI\mpi-partlist.html",{
+        "parts":parts
+    })
         
 
 
@@ -332,10 +447,15 @@ def camera_save(request):
     global paused
     if request.method == "POST":
         data = json.loads(request.body)
-       
-        dt = datetime.datetime.now().time()
-        image_bytes = base64.b64decode(data["image_base64"])
+        camera_webp = _any_image_to_webp(
+            data["image_base64"],
+            quality=70,
+            is_base64=True
+        )
+
+        dt = datetime.now().time()
         front_mpi,back_mpi=check_mpi_images(data['batch'],data['part'])
+
 
     
         if front_mpi is None or back_mpi is None:
@@ -349,7 +469,8 @@ def camera_save(request):
 
         gear_status = data["status"]
        
-
+        front_webp = _any_image_to_webp(front_mpi, quality=70)
+        back_webp = _any_image_to_webp(back_mpi, quality=70)
         part_obj = PartNo.objects.get(id=data['part_number'])
        
 
@@ -363,11 +484,11 @@ def camera_save(request):
                 charge_code=data["charge"],
                 vendor_code=data["vendor"],
                 status=gear_status,
-                image=image_bytes,
-                Mpi_Front= front_mpi,
-                Mpi_Back=back_mpi,
+                image=camera_webp,
+                Mpi_Front= front_webp,
+                Mpi_Back=back_webp,
                 time=dt.strftime("%H:%M:%S"),
-                date_created=datetime.datetime.now().date(),
+                date_created=datetime.now().date(),
             )
         os.makedirs(FINAL_DIR, exist_ok=True)
 
@@ -425,3 +546,116 @@ def get_image(request):
     })
 
 
+
+
+
+
+
+
+
+"""   Export Excel With Images """
+def export_excel(request):
+    page = int(request.GET.get("page", 1))
+    start_date = request.GET.get("fromdate")
+    to_date = request.GET.get("todate")
+
+    PAGE_SIZE = 50
+    start = (page - 1) * PAGE_SIZE
+    end = start + PAGE_SIZE
+
+    #  Base queryset
+    reports = MpiInspection.objects.all().order_by("id")
+
+    #  Apply date filters ONLY if provided
+    if start_date:
+        reports = reports.filter(
+            date_created__date__gte=parse_date(start_date)
+        )
+
+    if to_date:
+        reports = reports.filter(
+            date_created__date__lte=parse_date(to_date)
+        )
+
+    #  Apply pagination AFTER filtering
+    reports = reports[start:end]
+
+    if not reports:
+        return HttpResponse(status=204)
+
+    #  Create Excel workbook
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "MPI Report"
+
+    #  Header row
+    ws.append([
+        "Employee",
+        "Part",
+        "Charge No",
+        "Month No",
+        "Batch No",
+        "Vendor No",
+        "Image",
+        "MPI Front",
+        "MPI Back",
+        "Date",
+        "Time",
+        "Status"
+    ])
+
+    # Column widths
+    ws.column_dimensions["G"].width = 22
+    ws.column_dimensions["H"].width = 22
+    ws.column_dimensions["I"].width = 22
+
+    row = 2
+    temp_files = []
+
+    #  Populate rows
+    for r in reports:
+        ws.append([
+            r.employee_code,
+            r.part_number.part_number if r.part_number else "",
+            r.charge_code,
+            r.part_code,
+            r.batch_code,
+            r.vendor_code,
+            "", "", "",
+            r.date_created if r.date_created else "",
+            str(r.time.strftime("%H:%M:%S")) if r.time else "",
+            r.status,
+        ])
+
+        ws.row_dimensions[row].height = 90
+
+        if r.image:
+            _add_binary_image(ws, row, "G", r.image, temp_files)
+
+        if r.Mpi_Front:
+            _add_binary_image(ws, row, "H", r.Mpi_Front, temp_files)
+
+        if r.Mpi_Back:
+            _add_binary_image(ws, row, "I", r.Mpi_Back, temp_files)
+
+        row += 1
+
+    #  File name
+    now = datetime.now().strftime("%d_%m_%Y-%H_%M")
+    filename = f"MPI_Report_{now}_page{page}.xlsx"
+
+    #  Response
+    response = HttpResponse(
+        content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    )
+    response["Content-Disposition"] = f'attachment; filename="{filename}"'
+
+    wb.save(response)
+
+    for f in temp_files:
+        try:
+            os.unlink(f)
+        except Exception:
+            pass
+
+    return response

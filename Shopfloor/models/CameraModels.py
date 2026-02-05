@@ -27,4 +27,4 @@ class MpiInspection(models.Model):
     status = models.CharField(max_length=10)
 
     def __str__(self):
-        return f"Inspection {self.id} for part_no {self.part_number} , Part {self.part_code} , Batch {self.batch_code} , Charge {self.charge_code} , Status {self.status} , Date {self.date_created} , Time {self.time} ,Image {self.image}   ,Front {self.Mpi_Front} ,Back {self.Mpi_Back} "
+        return f"part_no {self.part_number} , Part {self.part_code} , Batch {self.batch_code} , Charge {self.charge_code} , Status {self.status} , Date {self.date_created} , Time {self.time} ,Image {self.image}   ,Front {self.Mpi_Front} ,Back {self.Mpi_Back}"

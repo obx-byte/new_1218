@@ -3,8 +3,6 @@
 
 
 
-
-
 {% load custom_filters %}
 <ul class="navbar-nav sidebar sidebar-light accordion gap10" id="accordionSidebar">
     <div class="sidebar-brand d-flex align-items-center justify-content-center">
@@ -129,8 +127,8 @@
                 </a>
                 
 
-                <a class="collapse-item mt-2  " href="{% url 'camera_report_view' %}">
-                    <i class="fas fa-list mr-2"></i> <span class="font-weight-bold">MPI Report</span>
+                <a class="collapse-item mt-2 "  href="{% url 'part_list' %}">
+                    <i class="fas fa-list mr-2"></i> <span class="font-weight-bold">MPI REPORT</span>
                 </a>
             
             </div>
@@ -152,12 +150,6 @@
     </li>
 
 
-
-
-
-
-
-
     <li class="nav-item active p-2">
         <a class="nav-link {% if name == 'inspectionPlan' or name == 'approvalOrderList' or name == 'approvalOrder' %} under {% endif %}" href="{% url 'inspectionPanel' %}">
             {% if name == 'inspectionPlan' %}
@@ -168,13 +160,6 @@
             <span class="ml-2 {% if name == 'inspectionPlan' or name == 'approvalOrderList' or name == 'approvalOrder' %} TextUnder {% endif %}">INSPECTION PANEL</span>
         </a>
     </li>
-
-
-
-
-
-
-
 
 
 

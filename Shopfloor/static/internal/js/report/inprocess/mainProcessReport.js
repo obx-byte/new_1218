@@ -11,6 +11,7 @@ var shiftSelect = new SlimSelect({
 });
 
 document.getElementById("clearBtn").addEventListener("click", function () {
+	console.log("Clear Working behind")
 	document.querySelector("form").reset();
 
 	document.getElementById("dateFilter1").value = "";
